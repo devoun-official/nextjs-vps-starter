@@ -14,7 +14,7 @@ Internet ─▶ Traefik      HTTPS (Let's Encrypt), gzip/brotli, apex → www
 
 ## Why
 
-- **Predictable cost.** One €5–20/month VPS instead of usage-based billing that can pause your
+- **Predictable cost.** One $5–20/month VPS instead of usage-based billing that can pause your
   site when traffic spikes.
 - **Fast without a paid CDN.** nginx serves cached pages from memory and disk; hashed build files
   are cached for a year. `X-Cache: HIT` shows it working.
