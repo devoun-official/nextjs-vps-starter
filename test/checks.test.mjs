@@ -148,3 +148,30 @@ test('skips the HTTPS redirect check for a plain HTTP target', async () => {
   const results = await smoke({})
   assert.equal(statusOf(results, 'https-redirect'), 'skip')
 })
+
+// Found against a real site: with `trailingSlash: true`, Next.js answers /pricing with a 308
+// to /pricing/. A redirect inside the same site is a working page, not a failure.
+test('follows a same-site trailing-slash redirect on a deep link', async () => {
+  const results = await smoke({
+    '/pricing': { status: 308, headers: { location: '/pricing/' } },
+    '/pricing/': { status: 200, headers: {}, body: '<html>pricing</html>' },
+  })
+  assert.equal(statusOf(results, 'deep-links'), 'pass')
+})
+
+test('follows a trailing-slash redirect before judging the 404 page', async () => {
+  const results = await smoke({ '/__smoke-check-not-found__': { status: 308, headers: { location: '/__smoke-check-not-found__/' } } })
+  assert.equal(statusOf(results, 'not-found'), 'pass')
+})
+
+test('fails a deep link that redirects in a loop instead of hanging', async () => {
+  const results = await smoke({ '/pricing': { status: 308, headers: { location: '/pricing' } } })
+  const check = results.find((r) => r.id === 'deep-links')
+  assert.equal(check.status, 'fail')
+  assert.match(check.message, /\/pricing \(308\)/)
+})
+
+test('does not follow a deep link that redirects to another site', async () => {
+  const results = await smoke({ '/pricing': { status: 302, headers: { location: 'https://elsewhere.example/pricing' } } })
+  assert.equal(statusOf(results, 'deep-links'), 'fail')
+})
