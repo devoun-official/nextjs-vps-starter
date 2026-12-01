@@ -23,6 +23,6 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "coverage": "node --test --experimental-test-coverage --test-coverage-include='smoke/**' --test-coverage-lines=80 --test-coverage-branches=80 --test-coverage-functions=80 test/*.test.mjs",
-    "lint": "node --check smoke/cli.mjs && node --check smoke/checks.mjs && node --check smoke/secrets.mjs"
+    "lint": "for f in smoke/*.mjs test/*.mjs; do node --check $f || exit 1; done"
   }
 }

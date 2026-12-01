@@ -1,21 +1,19 @@
 // Finds secret-shaped strings in text a browser can download (HTML and client scripts).
-// Results carry a short redacted preview, never the secret itself.
-
-const PREVIEW_PREFIX_CHARS = 12
+// Results carry the key type's public prefix and the length only, never secret characters.
+// Every pattern is bounded so hostile input cannot cause slow (quadratic) matching.
 
 const PATTERNS = [
-  { kind: 'stripe-live-secret-key', regex: /\b[sr]k_live_[A-Za-z0-9]{16,}/g },
-  { kind: 'private-key', regex: /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----/g },
-  { kind: 'aws-access-key-id', regex: /\bAKIA[0-9A-Z]{16}\b/g },
-  { kind: 'github-token', regex: /\bgh[pousr]_[A-Za-z0-9]{36,}/g },
-  { kind: 'anthropic-api-key', regex: /\bsk-ant-[A-Za-z0-9_-]{20,}/g },
+  { kind: 'stripe-live-secret-key', prefix: 'sk_live_', regex: /(?<![A-Za-z0-9_])[sr]k_live_[A-Za-z0-9]{16,256}/g },
+  { kind: 'private-key', prefix: '-----BEGIN', regex: /-----BEGIN (?:[A-Z]{1,20} )?PRIVATE KEY-----/g },
+  { kind: 'aws-access-key-id', prefix: 'AKIA', regex: /(?<![A-Z0-9])AKIA[0-9A-Z]{16}(?![A-Z0-9])/g },
+  { kind: 'github-token', prefix: 'gh*_', regex: /(?<![A-Za-z0-9_])gh[pousr]_[A-Za-z0-9]{36,255}/g },
+  { kind: 'anthropic-api-key', prefix: 'sk-ant-', regex: /(?<![A-Za-z0-9_-])sk-ant-[A-Za-z0-9_-]{20,256}/g },
 ]
 
-const JWT = /\beyJ[A-Za-z0-9_-]+\.(eyJ[A-Za-z0-9_-]+)\.[A-Za-z0-9_-]+/g
+const JWT_SEGMENT = '[A-Za-z0-9_-]{1,4096}'
+const JWT = new RegExp(`(?<![A-Za-z0-9_-])eyJ${JWT_SEGMENT}\\.(eyJ${JWT_SEGMENT})\\.${JWT_SEGMENT}`, 'g')
 
-function redact(value) {
-  return `${value.slice(0, PREVIEW_PREFIX_CHARS)}…(${value.length} chars)`
-}
+const redact = (prefix, value) => `${prefix}…(${value.length} chars)`
 
 function jwtRole(payloadSegment) {
   try {
@@ -25,18 +23,16 @@ function jwtRole(payloadSegment) {
   }
 }
 
-function serviceRoleKeys(text) {
-  return [...text.matchAll(JWT)]
-    .filter((match) => jwtRole(match[1]) === 'service_role')
-    .map((match) => match[0])
-}
-
 /** Distinct secrets found in `text`: [{ kind, preview }]. */
 export function findSecrets(text) {
   const hits = new Map()
-  for (const { kind, regex } of PATTERNS) {
-    for (const match of text.matchAll(regex)) hits.set(match[0], kind)
+  for (const { kind, prefix, regex } of PATTERNS) {
+    for (const match of text.matchAll(regex)) hits.set(match[0], { kind, preview: redact(prefix, match[0]) })
   }
-  for (const key of serviceRoleKeys(text)) hits.set(key, 'supabase-service-role-key')
-  return [...hits].map(([value, kind]) => ({ kind, preview: redact(value) }))
+  for (const match of text.matchAll(JWT)) {
+    if (jwtRole(match[1]) === 'service_role') {
+      hits.set(match[0], { kind: 'supabase-service-role-key', preview: redact('eyJ', match[0]) })
+    }
+  }
+  return [...hits.values()]
 }
