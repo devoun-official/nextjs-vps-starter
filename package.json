@@ -1,0 +1,28 @@
+{
+  "name": "nextjs-vps-starter",
+  "version": "0.2.0",
+  "description": "Self-host Next.js on any VPS: Docker, automatic HTTPS, an nginx page cache, deploy-on-push, and a post-deploy smoke check.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "author": "Atta Ur Rehman (https://www.attarehman.com)",
+  "homepage": "https://www.devoun.com/services/vibe-coding-rescue/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/devoun-official/nextjs-vps-starter.git"
+  },
+  "bin": {
+    "nextjs-vps-smoke": "smoke/cli.mjs"
+  },
+  "files": [
+    "smoke"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include='smoke/**' --test-coverage-lines=80 --test-coverage-branches=80 --test-coverage-functions=80 test/*.test.mjs",
+    "lint": "node --check smoke/cli.mjs && node --check smoke/checks.mjs && node --check smoke/secrets.mjs"
+  }
+}
